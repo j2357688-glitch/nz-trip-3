@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>我的紐西蘭極簡旅程</title>
+    <!-- Vue 3 -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        ice: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            200: '#bae6fd',
+                            300: '#7dd3fc',
+                            400: '#38bdf8',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap');
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f8fafc; /* 非常淡的灰藍色背景 */
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* 隱藏捲軸但保持可捲動 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* 卡片拖曳時的視覺效果 */
+        .dragging {
+            opacity: 0.5;
+            transform: scale(0.98);
+        }
+        .modal-enter-active, .modal-leave-active {
+            transition: opacity 0.3s ease;
+        }
+        .modal-enter-from, .modal-leave-to {
+            opacity: 0;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-ice-200">
+    <div id="app" class="max-w-md mx-auto min-h-screen bg-white shadow-xl relative pb-24 overflow-hidden">
+        
+        <!-- Header / Banner -->
+        <header class="relative h-[250px] w-full bg-slate-200">
+            <!-- 請將 src 替換為您的圖片檔名，例如 src="XXX.jpg" -->
+            <img src="https://images.unsplash.com/photo-1469521669194-babbdf90090a?auto=format&fit=crop&q=80&w=1920&h=400" 
+                 alt="Banner" 
+                 class="w-full h-full object-cover">
+            
+            <!-- 遮罩漸層，讓浮動選單更清楚 -->
+            <div class="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent"></div>
+
+            <!-- 浮動 Tabs (右下角) -->
+            <nav class="absolute bottom-4 right-4 flex space-x-2 bg-white/90 backdrop-blur-md p-1.5 rounded-2xl shadow-lg border border-white/20">
+                <button @click="activeTab = 'itinerary'" :class="['p-2 rounded-xl transition-all', activeTab === 'itinerary' ? 'bg-ice-500 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100']">
+                    <i data-lucide="map-pin" class="w-5 h-5"></i>
+                </button>
+                <button @click="activeTab = 'info'" :class="['p-2 rounded-xl transition-all', activeTab === 'info' ? 'bg-ice-500 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100']">
+                    <i data-lucide="info" class="w-5 h-5"></i>
+                </button>
+                <button @click="activeTab = 'shopping'" :class="['p-2 rounded-xl transition-all', activeTab === 'shopping' ? 'bg-ice-500 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100']">
+                    <i data-lucide="shopping-bag" class="w-5 h-5"></i>
+                </button>
+                <button @click="activeTab = 'expenses'" :class="['p-2 rounded-xl transition-all', activeTab === 'expenses' ? 'bg-ice-500 text-white shadow-md' : 'text-slate-500 hover:bg-slate-100']">
+                    <i data-lucide="circle-dollar-sign" class="w-5 h-5"></i>
+                </button>
+            </nav>
+        </header>
+
+        <!-- Main Content -->
+        <main class="p-5 h-[calc(100vh-250px)] overflow-y-auto no-scrollbar pb-32">
+            
+            <!-- Tab 1: 每日行程表 -->
+            <div v-show="activeTab === 'itinerary'" class="space-y-6">
+                
+                <!-- 日期滑動選單 -->
+                <div class="flex space-x-3 overflow-x-auto no-scrollbar pb-2 -mx-5 px-5">
+                    <div v-for="(day, index) in tripDates" :key="index"
+                         @click="currentDateIndex = index"
+                         :class="['flex flex-col items-center justify-center min-w-[60px] py-2 rounded-2xl cursor-pointer transition-all', 
+                                  currentDateIndex === index ? 'bg-ice-500 text-white shadow-md scale-105' : 'bg-slate-50 text-slate-500 hover:bg-slate-100']">
+                        <span class="text-sm font-medium">{{ getDayOfWeek(day) }}</span>
+                        <span class="text-xl font-bold mt-0.5">{{ getDayOfMonth(day) }}</span>
+                    </div>
+                </div>
+
+                <!-- 天氣資訊 (模擬) -->
+                <div class="bg-ice-50 rounded-2xl p-4 flex items-center justify-between border border-ice-100">
+                    <div class="flex items-center space-x-3">
+                        <i :data-lucide="getWeatherIcon(currentDateIndex)" class="w-8 h-8 text-ice-500"></i>
+                        <div>
+                            <p class="text-sm text-slate-500 font-medium">當地氣溫</p>
+                            <p class="text-lg font-bold text-slate-800">12°C <span class="text-sm font-normal text-slate-500">/ 體感 10°C</span></p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-xs text-slate-400">天氣預測</p>
+                        <p class="text-sm font-medium text-slate-600">{{ getWeatherDesc(currentDateIndex) }}</p>
+                    </div>
+                </div>
+
+                <!-- 行程列表 (可拖曳) -->
+                <div class="space-y-0" ref="itineraryList">
+                    <template v-for="(item, idx) in currentDayItinerary" :key="item.id">
+                        
+                        <!-- 交通時間 (在項目之間) -->
+                        <div v-if="idx > 0" class="flex flex-col items-center my-1 relative">
+                            <div class="w-0.5 h-6 bg-ice-200"></div>
+                            <div class="absolute top-1/2 -translate-y-1/2 bg-white px-2 py-0.5 rounded-full border border-ice-100 shadow-sm flex items-center space-x-1 text-xs text-slate-500 cursor-pointer" @click="editTransport(item)">
+                                <i :data-lucide="getTransportIcon(item.transportType)" class="w-3 h-3 text-ice-500"></i>
+                                <span>{{ item.transportTime || '計算中' }}</span>
+                            </div>
+                        </div>
+                        <div v-else-if="idx === 0 && item.transportTime" class="flex flex-col items-center mb-1 relative">
+                            <div class="w-0.5 h-6 bg-transparent border-l-2 border-dashed border-ice-200"></div>
+                            <div class="absolute top-1/2 -translate-y-1/2 bg-white px-2 py-0.5 rounded-full border border-ice-100 shadow-sm flex items-center space-x-1 text-xs text-slate-500">
+                                <i data-lucide="hotel" class="w-3 h-3 text-ice-500"></i>
+                                <span>自前日住宿: {{ item.transportTime }}</span>
+                            </div>
+                        </div>
+
+                        <!-- 行程卡片 -->
+                        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex gap-4 transition-all relative group"
+                             draggable="true" 
+                             @dragstart="onDragStart($event, idx)"
+                             @dragover.prevent="onDragOver($event, idx)"
+                             @drop="onDrop($event, idx)">
+                             
+                            <!-- 時間線與圖示 -->
+                            <div class="flex flex-col items-center min-w-[45px]">
+                                <span class="text-sm font-bold text-slate-800">{{ item.time }}</span>
+                                <div class="w-8 h-8 rounded-full bg-ice-100 flex items-center justify-center mt-2 text-ice-600">
+                                    <i :data-lucide="getCategoryIcon(item.category)" class="w-4 h-4"></i>
+                                </div>
+                            </div>
+                            
+                            <!-- 內容 -->
+                            <div class="flex-1 pb-1">
+                                <div class="flex justify-between items-start">
+                                    <h3 class="font-bold text-slate-800 text-lg leading-tight">{{ item.name }}</h3>
+                                    <!-- 編輯按鈕 -->
+                                    <button @click="openEditModal(item)" class="text-slate-300 hover:text-ice-500 p-1">
+                                        <i data-lucide="pencil" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                                <span class="inline-block mt-1 px-2 py-0.5 bg-slate-100 text-slate-500 text-xs rounded-md">{{ item.category }}</span>
+                                
+                                <div class="mt-3 space-y-1.5">
+                                    <p v-if="item.hours" class="text-sm text-slate-600 flex items-center gap-1.5"><i data-lucide="clock" class="w-3.5 h-3.5 opacity-70"></i> {{ item.hours }}</p>
+                                    <p v-if="item.ticket" class="text-sm text-slate-600 flex items-center gap-1.5"><i data-lucide="ticket" class="w-3.5 h-3.5 opacity-70"></i> {{ item.ticket }}</p>
+                                    <p v-if="item.notes" class="text-sm text-slate-600 flex items-start gap-1.5 mt-2 bg-slate-50 p-2 rounded-lg border border-slate-100">
+                                        <i data-lucide="message-square-text" class="w-3.5 h-3.5 opacity-70 mt-0.5 flex-shrink-0"></i> 
+                                        <span class="leading-snug">{{ item.notes }}</span>
+                                    </p>
+                                </div>
+
+                                <!-- 導航按鈕 -->
+                                <a :href="`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.name)}`" target="_blank" class="mt-4 w-full bg-ice-50 hover:bg-ice-100 text-ice-600 py-2 rounded-xl text-sm font-medium flex items-center justify-center gap-2 transition-colors">
+                                    <i data-lucide="navigation" class="w-4 h-4"></i> 導航至此處
+                                </a>
+                            </div>
+                        </div>
+                    </template>
+                    
+                    <div v-if="currentDayItinerary.length === 0" class="text-center py-10 text-slate-400">
+                        <i data-lucide="map" class="w-12 h-12 mx-auto mb-3 opacity-20"></i>
+                        <p>這天還沒有行程喔</p>
+                    </div>
+                </div>
+
+                <!-- 浮動新增按鈕 -->
+                <button @click="openAddModal('itinerary')" class="fixed bottom-6 right-6 w-14 h-14 bg-ice-600 text-white rounded-full shadow-lg shadow-ice-500/30 flex items-center justify-center hover:bg-ice-700 transition-transform active:scale-95 z-40">
+                    <i data-lucide="plus" class="w-6 h-6"></i>
+                </button>
+            </div>
+
+            <!-- Tab 2: 資訊 -->
+            <div v-show="activeTab === 'info'" class="space-y-6">
+                
+                <!-- 匯率換算 -->
+                <section class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
+                    <h3 class="font-bold text-lg mb-4 flex items-center gap-2 text-slate-800"><i data-lucide="calculator" class="w-5 h-5 text-ice-500"></i> 匯率換算 (NZD)</h3>
+                    <div class="flex items-center gap-3">
+                        <div class="flex-1 relative">
+                            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">NZ$</span>
+                            <input type="number" v-model="calcNzd" @input="calculateExchange('nzd')" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 pl-10 pr-3 focus:outline-none focus:border-ice-500" placeholder="0">
+                        </div>
+                        <i data-lucide="arrow-right-left" class="w-5 h-5 text-slate-300"></i>
+                        <div class="flex-1 relative">
+                            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">NT$</span>
+                            <input type="number" v-model="calcTwd" @input="calculateExchange('twd')" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 pl-10 pr-3 focus:outline-none focus:border-ice-500" placeholder="0">
+                        </div>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-2 text-right">參考匯率: 1 NZD ≈ 19.5 TWD</p>
+                </section>
+
+                <!-- 航班資訊 -->
+                <section>
+                    <h3 class="font-bold text-lg mb-3 flex items-center gap-2 text-slate-800"><i data-lucide="plane" class="w-5 h-5 text-ice-500"></i> 航班資訊</h3>
+                    
+                    <!-- 去程 -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden mb-4">
+                        <div class="bg-slate-50 px-4 py-2 border-b border-slate-100 flex justify-between items-center">
+                            <span class="font-bold text-sm text-slate-600">去程 | 3月25日</span>
+                            <span class="text-xs bg-ice-100 text-ice-600 px-2 py-1 rounded-md">國泰航空</span>
+                        </div>
+                        <div class="p-4 space-y-4">
+                            <!-- 航段1 -->
+                            <div class="flex justify-between items-center">
+                                <div class="text-center">
+                                    <p class="text-2xl font-bold">TPE</p>
+                                    <p class="text-xs text-slate-500">15:50 (T1)</p>
+                                </div>
+                                <div class="flex-1 px-4 flex flex-col items-center relative">
+                                    <p class="text-[10px] text-slate-400 mb-1">CX443</p>
+                                    <div class="w-full border-t-2 border-dashed border-slate-200 relative">
+                                        <i data-lucide="plane" class="w-4 h-4 text-slate-300 absolute top-1/2 left-1/2 -translate-y-1/2 -translate-x-1/2 bg-white px-1"></i>
+                                    </div>
+                                    <p class="text-[10px] text-slate-400 mt-1">1h 50m</p>
+                                </div>
+                                <div class="text-center">
+                                    <p class="text-2xl font-bold">HKG</p>
+                                    <p class="text-xs text-slate-500">18:00 (T1)</p>
+                                </div>
+                            </div>
+                            
+                            <div class="bg-orange-50 text-orange-600 text-xs py-1.5 px-3 rounded-lg text-center mx-8 border border-orange-100">
+                                轉機停留: 2小時40分鐘
+                            </div>
+                            
+                            <!-- 航段2 -->
+                            <div class="flex justify-between items-center">
+                                <div class="text-center">
+                                    <p class="text-2xl font-bold">HKG</p>
+                                    <p class="text-xs text-slate-500">20:40 (T1)</p>
+                                </div>
+                                <div class="flex-1 px-4 flex flex-col items-center relative">
+                                    <p class="text-[10px] text-slate-400 mb-1">CX119</p>
+                                    <div class="w-full border-t-2 border-dashed border-slate-200 relative">
+                                        <i data-lucide="plane" class="w-4 h-4 text-slate-300 absolute top-1/2 left-1/2 -translate-y-1/2 -translate-x-1/2 bg-white px-1"></i>
+                                    </div>
+                                </div>
+                                <div class="text-center">
+                                    <p class="text-2xl font-bold">CHC</p>
+                                    <p class="text-xs text-slate-500">12:50 (+1)</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 回程 -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                        <div class="bg-slate-50 px-4 py-2 border-b border-slate-100 flex justify-between items-center">
+                            <span class="font-bold text-sm text-slate-600">回程 | 4月3日</span>
+                            <span class="text-xs bg-slate-800 text-white px-2 py-1 rounded-md">紐西蘭航空</span>
+                        </div>
+                        <div class="p-4 space-y-4">
+                            <!-- 航段1 -->
+                            <div class="flex justify-between items-center">
+                                <div class="text-center">
+                                    <p class="text-2xl font-bold">CHC</p>
+                                    <p class="text-xs text-slate-500">06:45</p>
+                                </div>
+                                <div class="flex-1 px-4 flex flex-col items-center relative">
+                                    <p class="text-[10px] text-slate-400 mb-1">NZ584</p>
+                                    <div class="w-full border-t-2 border-dashed border-slate-200 relative">
+                                        <i data-lucide="plane" class="w-4 h-4 text-slate-300 absolute top-1/2 left-1/2 -translate-y-1/2 -translate-x-1/2 bg-white px-1"></i>
+                                    </div>
+                                </div>
+                                <div class="text-center">
+                                    <p class="text-2xl font-bold">AKL</p>
+                                    <p class="text-xs text-slate-500">08:10 (D)</p>
+                                </div>
+                            </div>
+                            
+                            <div class="bg-orange-50 text-orange-600 text-xs py-1.5 px-3 rounded-lg text-center mx-8 border border-orange-100">
+                                轉機停留: 2小時30分鐘
+                            </div>
+                            
+                            <!-- 航段2 -->
+                            <div class="flex justify-between items-center">
+                                <div class="text-center">
+                                    <p class="text-2xl font-bold">AKL</p>
+                                    <p class="text-xs text-slate-500">10:40 (I)</p>
+                                </div>
+                                <div class="flex-1 px-4 flex flex-col items-center relative">
+                                    <p class="text-[10px] text-slate-400 mb-1">NZ077</p>
+                                    <div class="w-full border-t-2 border-dashed border-slate-200 relative">
+                                        <i data-lucide="plane" class="w-4 h-4 text-slate-300 absolute top-1/2 left-1/2 -translate-y-1/2 -translate-x-1/2 bg-white px-1"></i>
+                                    </div>
+                                </div>
+                                <div class="text-center">
+                                    <p class="text-2xl font-bold">TPE</p>
+                                    <p class="text-xs text-slate-500">17:05 (T2)</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 住宿資訊 -->
+                <section>
+                    <h3 class="font-bold text-lg mb-3 flex items-center gap-2 text-slate-800"><i data-lucide="hotel" class="w-5 h-5 text-ice-500"></i> 住宿資訊</h3>
+                    <div class="space-y-3">
+                        <div v-for="hotel in hotels" :key="hotel.name" class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+                            <p class="text-xs font-bold text-ice-600 mb-1">{{ hotel.date }}</p>
+                            <h4 class="font-bold text-slate-800 mb-2">{{ hotel.name }}</h4>
+                            <div class="flex gap-2">
+                                <a :href="`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(hotel.name)}`" target="_blank" class="flex-1 bg-slate-50 hover:bg-slate-100 text-slate-600 py-1.5 rounded-lg text-xs font-medium flex items-center justify-center gap-1">
+                                    <i data-lucide="map-pin" class="w-3.5 h-3.5"></i> 導航
+                                </a>
+                                <button class="flex-1 bg-slate-50 hover:bg-slate-100 text-slate-600 py-1.5 rounded-lg text-xs font-medium flex items-center justify-center gap-1">
+                                    <i data-lucide="phone" class="w-3.5 h-3.5"></i> 撥打
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 租車資訊 -->
+                <section>
+                    <h3 class="font-bold text-lg mb-3 flex items-center gap-2 text-slate-800"><i data-lucide="car" class="w-5 h-5 text-ice-500"></i> 租車資訊</h3>
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+                        <h4 class="font-bold text-slate-800 mb-1">KATE TRAVEL</h4>
+                        <p class="text-sm text-slate-600 mb-3">車型: 2023 Mitsubishi Outlander 2.5P XLS 4WD</p>
+                        <a href="https://www.google.com/maps/search/?api=1&query=KATE+TRAVEL+Christchurch" target="_blank" class="w-full bg-ice-50 hover:bg-ice-100 text-ice-600 py-2 rounded-xl text-sm font-medium flex items-center justify-center gap-2">
+                            <i data-lucide="navigation" class="w-4 h-4"></i> 取車導航
+                        </a>
+                    </div>
+                </section>
+
+                <!-- 緊急聯絡 -->
+                <section>
+                    <h3 class="font-bold text-lg mb-3 flex items-center gap-2 text-slate-800"><i data-lucide="shield-alert" class="w-5 h-5 text-red-400"></i> 緊急求助</h3>
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-red-100 flex justify-between items-center">
+                        <div>
+                            <p class="font-bold text-slate-800">紐西蘭緊急電話</p>
+                            <p class="text-xs text-slate-500">警察、消防、救護車</p>
+                        </div>
+                        <a href="tel:111" class="bg-red-500 text-white px-5 py-2 rounded-xl font-bold flex items-center gap-2 shadow-sm">
+                            <i data-lucide="phone-call" class="w-4 h-4"></i> 111
+                        </a>
+                    </div>
+                </section>
+
+            </div>
+
+            <!-- Tab 3: 購物清單 -->
+            <div v-show="activeTab === 'shopping'" class="space-y-4">
+                <div class="grid grid-cols-2 gap-4">
+                    <div v-for="item in shoppingList" :key="item.id" class="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 relative group">
+                        <div class="aspect-square bg-slate-50 rounded-xl mb-3 overflow-hidden flex items-center justify-center border border-slate-100">
+                            <img v-if="item.image" :src="item.image" class="w-full h-full object-cover">
+                            <i v-else data-lucide="image" class="w-8 h-8 text-slate-300"></i>
+                        </div>
+                        <h4 class="font-medium text-slate-800 text-sm leading-tight">{{ item.name }}</h4>
+                        <!-- 刪除按鈕 (隱藏，點擊顯示或長按，此處為簡化直接顯示小按鈕) -->
+                        <button @click="deleteItem('shopping', item.id)" class="absolute -top-2 -right-2 bg-red-100 text-red-500 rounded-full p-1 shadow-sm border border-white">
+                            <i data-lucide="x" class="w-3 h-3"></i>
+                        </button>
+                    </div>
+                </div>
+                
+                <div v-if="shoppingList.length === 0" class="text-center py-20 text-slate-400">
+                    <i data-lucide="shopping-basket" class="w-16 h-16 mx-auto mb-4 opacity-20"></i>
+                    <p>購物清單空空如也</p>
+                </div>
+
+                <!-- 浮動新增按鈕 -->
+                <button @click="openAddModal('shopping')" class="fixed bottom-6 right-6 w-14 h-14 bg-ice-600 text-white rounded-full shadow-lg shadow-ice-500/30 flex items-center justify-center hover:bg-ice-700 transition-transform active:scale-95 z-40">
+                    <i data-lucide="plus" class="w-6 h-6"></i>
+                </button>
+            </div>
+
+            <!-- Tab 4: 花費 -->
+            <div v-show="activeTab === 'expenses'" class="space-y-4">
+                <!-- 總花費卡片 -->
+                <div class="bg-gradient-to-br from-ice-500 to-ice-600 rounded-2xl p-6 text-white shadow-md">
+                    <p class="text-ice-100 text-sm mb-1">總花費 (NZD)</p>
+                    <h2 class="text-4xl font-bold">${{ totalExpenses }}</h2>
+                </div>
+
+                <!-- 花費列表 -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                    <div v-for="(exp, index) in expenses" :key="exp.id" 
+                         class="p-4 border-b border-slate-50 flex items-center justify-between last:border-0 relative">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-full bg-slate-50 flex items-center justify-center text-slate-500">
+                                <i :data-lucide="getExpenseIcon(exp.category)" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <p class="font-bold text-slate-800 text-sm">{{ exp.name }}</p>
+                                <p class="text-xs text-slate-400">{{ exp.date }} · {{ exp.payment }}</p>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <p class="font-bold text-slate-800">${{ exp.amount }}</p>
+                            <button @click="deleteItem('expense', exp.id)" class="text-xs text-red-400 mt-1 flex items-center gap-0.5 justify-end w-full">刪除</button>
+                        </div>
+                    </div>
+                    
+                    <div v-if="expenses.length === 0" class="text-center py-10 text-slate-400">
+                        <p class="text-sm">尚無花費紀錄</p>
+                    </div>
+                </div>
+
+                <!-- 浮動新增按鈕 -->
+                <button @click="openAddModal('expense')" class="fixed bottom-6 right-6 w-14 h-14 bg-ice-600 text-white rounded-full shadow-lg shadow-ice-500/30 flex items-center justify-center hover:bg-ice-700 transition-transform active:scale-95 z-40">
+                    <i data-lucide="plus" class="w-6 h-6"></i>
+                </button>
+            </div>
+
+        </main>
+
+        <!-- ================= MODALS ================= -->
+        
+        <!-- Modal Backdrop -->
+        <transition name="modal">
+            <div v-if="isModalOpen" class="fixed inset-0 bg-black/50 z-50 backdrop-blur-sm flex items-end sm:items-center justify-center">
+                
+                <!-- 行程 Modal -->
+                <div v-if="modalType === 'itinerary'" class="bg-white w-full sm:w-[400px] max-h-[90vh] rounded-t-3xl sm:rounded-3xl p-6 overflow-y-auto pb-10">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-xl font-bold text-slate-800">{{ editingItem ? '編輯行程' : '新增行程' }}</h2>
+                        <button @click="closeModal" class="p-2 bg-slate-100 rounded-full text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-500 mb-1">分類</label>
+                            <select v-model="formData.category" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 focus:outline-none focus:border-ice-500 appearance-none">
+                                <option>景點</option>
+                                <option>住宿</option>
+                                <option>美食</option>
+                                <option>購物</option>
+                                <option>航班</option>
+                                <option>其他</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-500 mb-1">時間</label>
+                            <input type="time" v-model="formData.time" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 focus:outline-none focus:border-ice-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-500 mb-1">名稱</label>
+                            <input type="text" v-model="formData.name" placeholder="輸入地點名稱" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 focus:outline-none focus:border-ice-500">
+                        </div>
+                        <div v-show="['景點','住宿','美食','購物'].includes(formData.category)">
+                            <label class="block text-sm font-medium text-slate-500 mb-1">營業時間 (選填)</label>
+                            <input type="text" v-model="formData.hours" placeholder="例如: 09:00-17:00" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 focus:outline-none focus:border-ice-500">
+                        </div>
+                        <div v-show="formData.category === '景點'">
+                            <label class="block text-sm font-medium text-slate-500 mb-1">門票資訊 (選填)</label>
+                            <input type="text" v-model="formData.ticket" placeholder="例如: NZD $50" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 focus:outline-none focus:border-ice-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-500 mb-1">特色 & 備註</label>
+                            <textarea v-model="formData.notes" rows="3" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 focus:outline-none focus:border-ice-500"></textarea>
+                        </div>
+                        
+                        <!-- 排序輔助 (針對手機不易拖曳) -->
+                        <div v-if="editingItem" class="flex gap-2 pt-2 border-t border-slate-100">
+                            <button @click.prevent="moveItem(-1)" class="flex-1 py-2 bg-slate-100 text-slate-600 rounded-xl text-sm font-medium">上移</button>
+                            <button @click.prevent="moveItem(1)" class="flex-1 py-2 bg-slate-100 text-slate-600 rounded-xl text-sm font-medium">下移</button>
+                        </div>
+
+                        <div class="flex gap-3 pt-4">
+                            <button v-if="editingItem" @click="confirmDelete('itinerary')" class="w-1/3 py-3 bg-red-50 text-red-500 font-bold rounded-xl border border-red-100">刪除</button>
+                            <button @click="saveItinerary" class="flex-1 py-3 bg-ice-500 text-white font-bold rounded-xl shadow-md">儲存</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 購物 Modal -->
+                <div v-if="modalType === 'shopping'" class="bg-white w-full sm:w-[400px] rounded-t-3xl sm:rounded-3xl p-6 pb-10">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-xl font-bold text-slate-800">新增購物項目</h2>
+                        <button @click="closeModal" class="p-2 bg-slate-100 rounded-full text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+                    </div>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-500 mb-1">商品名稱</label>
+                            <input type="text" v-model="formData.name" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 focus:outline-none focus:border-ice-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-500 mb-1">上傳圖片</label>
+                            <div class="border-2 border-dashed border-slate-200 rounded-xl p-4 text-center bg-slate-50 relative overflow-hidden">
+                                <input type="file" accept="image/*" @change="handleImageUpload" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                                <div v-if="!formData.image" class="pointer-events-none">
+                                    <i data-lucide="upload-cloud" class="w-8 h-8 mx-auto text-slate-400 mb-2"></i>
+                                    <span class="text-sm text-slate-500">點擊上傳圖片</span>
+                                </div>
+                                <img v-else :src="formData.image" class="mx-auto max-h-32 rounded-lg object-contain">
+                            </div>
+                        </div>
+                        <button @click="saveShopping" class="w-full py-3 mt-4 bg-ice-500 text-white font-bold rounded-xl shadow-md">加入清單</button>
+                    </div>
+                </div>
+
+                <!-- 花費 Modal -->
+                <div v-if="modalType === 'expense'" class="bg-white w-full sm:w-[400px] rounded-t-3xl sm:rounded-3xl p-6 pb-10">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-xl font-bold text-slate-800">新增花費</h2>
+                        <button @click="closeModal" class="p-2 bg-slate-100 rounded-full text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+                    </div>
+                    <div class="space-y-4">
+                        <div class="flex gap-3">
+                            <div class="flex-1">
+                                <label class="block text-sm font-medium text-slate-500 mb-1">日期</label>
+                                <input type="date" v-model="formData.date" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 focus:outline-none focus:border-ice-500">
+                            </div>
+                            <div class="flex-1">
+                                <label class="block text-sm font-medium text-slate-500 mb-1">類別</label>
+                                <select v-model="formData.category" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 focus:outline-none focus:border-ice-500 appearance-none">
+                                    <option>交通</option>
+                                    <option>飲食</option>
+                                    <option>住宿</option>
+                                    <option>門票</option>
+                                    <option>購物</option>
+                                    <option>其他</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-500 mb-1">名稱</label>
+                            <input type="text" v-model="formData.name" placeholder="花費項目" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 focus:outline-none focus:border-ice-500">
+                        </div>
+                        <div class="flex gap-3">
+                            <div class="flex-[2]">
+                                <label class="block text-sm font-medium text-slate-500 mb-1">金額 (NZD)</label>
+                                <input type="number" v-model="formData.amount" placeholder="0" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 focus:outline-none focus:border-ice-500">
+                            </div>
+                            <div class="flex-1">
+                                <label class="block text-sm font-medium text-slate-500 mb-1">方式</label>
+                                <select v-model="formData.payment" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 focus:outline-none focus:border-ice-500 appearance-none">
+                                    <option>信用卡</option>
+                                    <option>現金</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-500 mb-1">備註</label>
+                            <input type="text" v-model="formData.notes" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 focus:outline-none focus:border-ice-500">
+                        </div>
+                        <button @click="saveExpense" class="w-full py-3 mt-4 bg-ice-500 text-white font-bold rounded-xl shadow-md">儲存紀錄</button>
+                    </div>
+                </div>
+
+                <!-- 交通時間 Modal -->
+                <div v-if="modalType === 'transport'" class="bg-white w-full sm:w-[300px] rounded-3xl p-6 pb-8">
+                     <h2 class="text-lg font-bold text-slate-800 mb-4 text-center">設定交通方式</h2>
+                     <div class="flex justify-center gap-4 mb-5">
+                         <button @click="formData.transportType = 'walk'" :class="['p-3 rounded-full', formData.transportType === 'walk' ? 'bg-ice-500 text-white' : 'bg-slate-100 text-slate-500']"><i data-lucide="footprints" class="w-5 h-5"></i></button>
+                         <button @click="formData.transportType = 'car'" :class="['p-3 rounded-full', formData.transportType === 'car' ? 'bg-ice-500 text-white' : 'bg-slate-100 text-slate-500']"><i data-lucide="car" class="w-5 h-5"></i></button>
+                         <button @click="formData.transportType = 'transit'" :class="['p-3 rounded-full', formData.transportType === 'transit' ? 'bg-ice-500 text-white' : 'bg-slate-100 text-slate-500']"><i data-lucide="bus" class="w-5 h-5"></i></button>
+                     </div>
+                     <input type="text" v-model="formData.transportTime" placeholder="例如: 1小時30分" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-4 mb-4 text-center">
+                     <div class="flex gap-2">
+                         <button @click="closeModal" class="flex-1 py-2 bg-slate-100 text-slate-600 rounded-xl">取消</button>
+                         <button @click="saveTransport" class="flex-1 py-2 bg-ice-500 text-white rounded-xl">確認</button>
+                     </div>
+                </div>
+
+            </div>
+        </transition>
+
+    </div>
+
+    <script>
+        const { createApp, ref, computed, onMounted, nextTick } = Vue;
+
+        // 初始行程資料 (根據使用者提供)
+        const initialItinerary = {
+            '2026-03-25': [
+                { id: '1', time: '13:50', category: '航班', name: '桃園國際機場(TPE) T1 報到', notes: '備註: 15:50 國泰航空 CX443起飛', transportTime: '', transportType: 'car' },
+                { id: '2', time: '18:00', category: '航班', name: '香港機場抵達(HKG)', notes: '轉機 : 2小時40分', transportTime: '飛行 1h50m', transportType: 'transit' },
+                { id: '3', time: '20:00', category: '航班', name: '香港機場(HKG) 登機', notes: '備註: 國泰航空 CX119 20:40起飛', transportTime: '步行 10m', transportType: 'walk' }
+            ],
+            '2026-03-26': [
+                { id: '4', time: '12:50', category: '航班', name: '克賴斯特徹奇國際機場(CHC)抵達', notes: '', transportTime: '飛行 11h10m', transportType: 'transit' },
+                { id: '5', time: '13:50', category: '其他', name: '租車 (KATE TRAVEL)', notes: '', transportTime: '步行 10m', transportType: 'walk' },
+                { id: '6', time: '14:30', category: '購物', name: '超市採買', notes: '', transportTime: '車程 15m', transportType: 'car' },
+                { id: '7', time: '18:30', category: '住宿', name: 'Check in: Tekapo1929 - Braemar', notes: '出發時間15:30', transportTime: '車程 3小時', transportType: 'car' }
+            ],
+            '2026-03-27': [
+                { id: '8', time: '07:30', category: '景點', name: '出發庫克山', notes: '', transportTime: '', transportType: 'car' },
+                { id: '9', time: '08:50', category: '景點', name: '庫克山冰川健行報到', notes: '', transportTime: '車程 1小時30分', transportType: 'car' },
+                { id: '10', time: '13:50', category: '美食', name: 'Mt Cook Alpine Salmon Shop', notes: '', transportTime: '車程 1小時', transportType: 'car' },
+                { id: '11', time: '17:00', category: '住宿', name: '全景之地酒店 check in', notes: '', transportTime: '車程 2小時', transportType: 'car' },
+                { id: '12', time: '18:00', category: '美食', name: '晚餐: Big Fig Wanaka', notes: '', transportTime: '車程 10m', transportType: 'car' }
+            ],
+            '2026-03-28': [
+                { id: '13', time: '04:30', category: '景點', name: 'Roys Peak Track 爬山', notes: '', transportTime: '車程 20m', transportType: 'car' },
+                { id: '14', time: '09:00', category: '景點', name: 'That Wānaka tree', notes: '', transportTime: '車程 10m', transportType: 'car' },
+                { id: '15', time: '10:00', category: '景點', name: 'Arrowtown', notes: '', transportTime: '車程 1小時', transportType: 'car' },
+                { id: '16', time: '11:30', category: '美食', name: 'Fergburger 吃漢堡', notes: '', transportTime: '車程 30分鐘', transportType: 'car' },
+                { id: '17', time: '13:30', category: '景點', name: '鹿園高地', notes: '', transportTime: '車程 20m', transportType: 'car' },
+                { id: '18', time: '15:30', category: '景點', name: 'Skyline + Skyline Luge', notes: '', transportTime: '車程 20m', transportType: 'car' },
+                { id: '19', time: '17:30', category: '住宿', name: 'Lakeview Escape Fernhill Retreat check in', notes: '', transportTime: '車程 10m', transportType: 'car' }
+            ],
+            '2026-03-29': [
+                { id: '20', time: '08:30', category: '其他', name: '出發', notes: '', transportTime: '', transportType: 'car' },
+                { id: '21', time: '09:30', category: '景點', name: 'Glenorchy', notes: '', transportTime: '車程 1小時', transportType: 'car' },
+                { id: '22', time: '10:30', category: '景點', name: 'Glenorchy Animal Experience', notes: '', transportTime: '車程 10m', transportType: 'car' },
+                { id: '23', time: '12:00', category: '景點', name: '皇后鎮', notes: '', transportTime: '車程 1小時', transportType: 'car' },
+                { id: '24', time: '13:00', category: '景點', name: 'Bungee Jump', notes: '', transportTime: '車程 20m', transportType: 'car' },
+                { id: '25', time: '16:00', category: '景點', name: '皇后鎮走走', notes: '', transportTime: '車程 20m', transportType: 'car' }
+            ],
+            '2026-03-30': [
+                { id: '26', time: '09:45', category: '景點', name: '搭乘蒸汽船', notes: '', transportTime: '', transportType: 'walk' },
+                { id: '27', time: '13:45', category: '其他', name: '放鬆耍廢', notes: '', transportTime: '步行 10m', transportType: 'walk' }
+            ],
+            '2026-03-31': [
+                { id: '28', time: '08:30', category: '其他', name: '出發但尼丁', notes: '', transportTime: '', transportType: 'car' },
+                { id: '29', time: '12:00', category: '景點', name: '但尼丁火車站 & First Church Of Otago', notes: '', transportTime: '車程 3小時40分', transportType: 'car' },
+                { id: '30', time: '14:30', category: '景點', name: 'Katiki Point Lighthouse', notes: '看野生海狗，預計停留1小時', transportTime: '車程 1小時', transportType: 'car' },
+                { id: '31', time: '15:30', category: '景點', name: 'Oamaru Lookout Point', notes: '', transportTime: '車程 50分鐘', transportType: 'car' },
+                { id: '32', time: '16:00', category: '景點', name: "Oamaru's Heritage Precinct", notes: '維多利亞歷史街區', transportTime: '車程 10m', transportType: 'car' },
+                { id: '33', time: '17:30', category: '住宿', name: 'Hello Seaview! 4 BRs House check in', notes: '', transportTime: '車程 10m', transportType: 'car' },
+                { id: '34', time: '20:00', category: '景點', name: 'Ōamaru Penguins 看小藍企鵝', notes: '', transportTime: '車程 10m', transportType: 'car' }
+            ],
+            '2026-04-01': [
+                { id: '35', time: '09:00', category: '其他', name: '出發蒂卡波湖', notes: '', transportTime: '', transportType: 'car' },
+                { id: '36', time: '11:30', category: '美食', name: 'Astro Cafe', notes: '', transportTime: '車程 2小時10分', transportType: 'car' },
+                { id: '37', time: '15:30', category: '住宿', name: 'Urban Comfort 3BR check in', notes: '', transportTime: '車程 3小時', transportType: 'car' },
+                { id: '38', time: '16:00', category: '景點', name: '基督城景點走走', notes: '', transportTime: '車程 10m', transportType: 'car' }
+            ],
+            '2026-04-02': [
+                { id: '39', time: '09:00', category: '航班', name: '前往基督城機場', notes: '準備回程', transportTime: '車程 20m', transportType: 'car' }
+            ],
+            '2026-04-03': [
+                { id: '40', time: '06:45', category: '航班', name: 'CHC起飛 (NZ584)', notes: '', transportTime: '', transportType: 'transit' }
+            ]
+        };
+
+        const app = createApp({
+            setup() {
+                // State
+                const activeTab = ref('itinerary');
+                const tripDates = ref(['2026-03-25', '2026-03-26', '2026-03-27', '2026-03-28', '2026-03-29', '2026-03-30', '2026-03-31', '2026-04-01', '2026-04-02', '2026-04-03']);
+                const currentDateIndex = ref(0);
+                
+                // Load from local storage or use initial
+                const loadData = (key, defaultData) => {
+                    const saved = localStorage.getItem(key);
+                    return saved ? JSON.parse(saved) : defaultData;
+                };
+
+                const itinerary = ref(loadData('nz_itinerary', initialItinerary));
+                const shoppingList = ref(loadData('nz_shopping', []));
+                const expenses = ref(loadData('nz_expenses', []));
+
+                // Watchers for LocalStorage
+                Vue.watch(itinerary, (val) => localStorage.setItem('nz_itinerary', JSON.stringify(val)), { deep: true });
+                Vue.watch(shoppingList, (val) => localStorage.setItem('nz_shopping', JSON.stringify(val)), { deep: true });
+                Vue.watch(expenses, (val) => localStorage.setItem('nz_expenses', JSON.stringify(val)), { deep: true });
+
+                // Computed
+                const currentDayItinerary = computed(() => {
+                    const date = tripDates.value[currentDateIndex.value];
+                    return itinerary.value[date] || [];
+                });
+
+                const totalExpenses = computed(() => {
+                    return expenses.value.reduce((sum, item) => sum + parseFloat(item.amount || 0), 0).toFixed(2);
+                });
+
+                // Modal State
+                const isModalOpen = ref(false);
+                const modalType = ref(''); // itinerary, shopping, expense, transport
+                const editingItem = ref(null);
+                const formData = ref({});
+
+                // Helper Functions
+                const getDayOfWeek = (dateString) => {
+                    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+                    return days[new Date(dateString).getDay()];
+                };
+                
+                const getDayOfMonth = (dateString) => {
+                    return new Date(dateString).getDate();
+                };
+
+                const getCategoryIcon = (category) => {
+                    const icons = { '景點': 'camera', '住宿': 'bed', '美食': 'utensils', '購物': 'shopping-bag', '航班': 'plane', '其他': 'map-pin' };
+                    return icons[category] || 'map-pin';
+                };
+
+                const getTransportIcon = (type) => {
+                    const icons = { 'car': 'car', 'walk': 'footprints', 'transit': 'bus' };
+                    return icons[type] || 'car';
+                };
+
+                const getExpenseIcon = (category) => {
+                    const icons = { '交通': 'car', '飲食': 'coffee', '住宿': 'bed', '門票': 'ticket', '購物': 'shopping-bag', '其他': 'receipt' };
+                    return icons[category] || 'receipt';
+                };
+
+                const getWeatherIcon = (index) => {
+                    const icons = ['cloud', 'sun', 'cloud-rain', 'sun', 'cloud', 'sun', 'cloud', 'cloud-snow', 'sun', 'cloud'];
+                    return icons[index % icons.length];
+                };
+
+                const getWeatherDesc = (index) => {
+                    const descs = ['多雲時晴', '晴朗', '陣雨', '晴朗', '多雲', '晴朗', '多雲', '可能降雪', '晴朗', '多雲'];
+                    return descs[index % descs.length];
+                };
+
+                // Actions
+                const openAddModal = (type) => {
+                    modalType.value = type;
+                    editingItem.value = null;
+                    if (type === 'itinerary') {
+                        formData.value = { category: '景點', time: '10:00', name: '', hours: '', ticket: '', notes: '', transportTime: '車程 30m', transportType: 'car' };
+                    } else if (type === 'shopping') {
+                        formData.value = { name: '', image: null };
+                    } else if (type === 'expense') {
+                        const today = tripDates.value[currentDateIndex.value];
+                        formData.value = { date: today, category: '飲食', name: '', amount: '', payment: '信用卡', notes: '' };
+                    }
+                    isModalOpen.value = true;
+                    nextTick(() => lucide.createIcons());
+                };
+
+                const openEditModal = (item) => {
+                    modalType.value = 'itinerary';
+                    editingItem.value = item;
+                    formData.value = { ...item };
+                    isModalOpen.value = true;
+                    nextTick(() => lucide.createIcons());
+                };
+
+                const editTransport = (item) => {
+                    modalType.value = 'transport';
+                    editingItem.value = item;
+                    formData.value = { transportTime: item.transportTime, transportType: item.transportType || 'car' };
+                    isModalOpen.value = true;
+                    nextTick(() => lucide.createIcons());
+                }
+
+                const closeModal = () => {
+                    isModalOpen.value = false;
+                };
+
+                const saveItinerary = () => {
+                    const date = tripDates.value[currentDateIndex.value];
+                    if (!itinerary.value[date]) itinerary.value[date] = [];
+                    
+                    if (editingItem.value) {
+                        const index = itinerary.value[date].findIndex(i => i.id === editingItem.value.id);
+                        if (index !== -1) itinerary.value[date][index] = { ...formData.value };
+                    } else {
+                        itinerary.value[date].push({ ...formData.value, id: Date.now().toString() });
+                    }
+                    // Sort by time
+                    itinerary.value[date].sort((a, b) => a.time.localeCompare(b.time));
+                    closeModal();
+                    nextTick(() => lucide.createIcons());
+                };
+
+                const saveTransport = () => {
+                     if (editingItem.value) {
+                        const date = tripDates.value[currentDateIndex.value];
+                        const index = itinerary.value[date].findIndex(i => i.id === editingItem.value.id);
+                        if (index !== -1) {
+                            itinerary.value[date][index].transportTime = formData.value.transportTime;
+                            itinerary.value[date][index].transportType = formData.value.transportType;
+                        }
+                    }
+                    closeModal();
+                    nextTick(() => lucide.createIcons());
+                }
+
+                const saveShopping = () => {
+                    if(!formData.value.name) return alert('請輸入名稱');
+                    shoppingList.value.push({ ...formData.value, id: Date.now().toString() });
+                    closeModal();
+                    nextTick(() => lucide.createIcons());
+                };
+
+                const saveExpense = () => {
+                    if(!formData.value.name || !formData.value.amount) return alert('請輸入名稱與金額');
+                    expenses.value.push({ ...formData.value, id: Date.now().toString() });
+                    // Sort by date desc
+                    expenses.value.sort((a, b) => new Date(b.date) - new Date(a.date));
+                    closeModal();
+                    nextTick(() => lucide.createIcons());
+                };
+
+                const confirmDelete = (type) => {
+                    if(confirm('確定要刪除嗎？')) {
+                        if(type === 'itinerary') {
+                            const date = tripDates.value[currentDateIndex.value];
+                            itinerary.value[date] = itinerary.value[date].filter(i => i.id !== editingItem.value.id);
+                        }
+                        closeModal();
+                        nextTick(() => lucide.createIcons());
+                    }
+                };
+
+                const deleteItem = (type, id) => {
+                    if(confirm('確定刪除？')) {
+                        if(type === 'shopping') shoppingList.value = shoppingList.value.filter(i => i.id !== id);
+                        if(type === 'expense') expenses.value = expenses.value.filter(i => i.id !== id);
+                    }
+                };
+
+                // Move item array logic (for buttons)
+                const moveItem = (direction) => {
+                    const date = tripDates.value[currentDateIndex.value];
+                    const list = itinerary.value[date];
+                    const index = list.findIndex(i => i.id === editingItem.value.id);
+                    if (index < 0) return;
+                    const newIndex = index + direction;
+                    if (newIndex >= 0 && newIndex < list.length) {
+                        // Swap
+                        const temp = list[index];
+                        list[index] = list[newIndex];
+                        list[newIndex] = temp;
+                        closeModal();
+                        setTimeout(() => openEditModal(list[newIndex]), 100);
+                    }
+                };
+
+                // Drag & Drop Handlers
+                const onDragStart = (e, index) => {
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', index);
+                    e.target.classList.add('opacity-50');
+                };
+                const onDragOver = (e, index) => {
+                    e.preventDefault(); // Necessary to allow dropping
+                };
+                const onDrop = (e, targetIndex) => {
+                    const sourceIndex = parseInt(e.dataTransfer.getData('text/plain'));
+                    document.querySelectorAll('.opacity-50').forEach(el => el.classList.remove('opacity-50'));
+                    if (sourceIndex !== targetIndex && !isNaN(sourceIndex)) {
+                        const date = tripDates.value[currentDateIndex.value];
+                        const list = itinerary.value[date];
+                        const movedItem = list.splice(sourceIndex, 1)[0];
+                        list.splice(targetIndex, 0, movedItem);
+                        nextTick(() => lucide.createIcons());
+                    }
+                };
+
+                // Image Upload (Base64 for local storage)
+                const handleImageUpload = (e) => {
+                    const file = e.target.files[0];
+                    if (file) {
+                        const reader = new FileReader();
+                        reader.onload = (e) => {
+                            formData.value.image = e.target.result;
+                        };
+                        reader.readAsDataURL(file);
+                    }
+                };
+
+                // Exchange Rate Calc
+                const calcNzd = ref('');
+                const calcTwd = ref('');
+                const rate = 19.5; // 模擬匯率
+                const calculateExchange = (from) => {
+                    if (from === 'nzd') {
+                        calcTwd.value = calcNzd.value ? (calcNzd.value * rate).toFixed(0) : '';
+                    } else {
+                        calcNzd.value = calcTwd.value ? (calcTwd.value / rate).toFixed(2) : '';
+                    }
+                };
+
+                // Static Info Data
+                const hotels = [
+                    { date: '3/26', name: 'Tekapo1929 - Braemar' },
+                    { date: '3/27', name: '全景之地酒店' },
+                    { date: '3/28 - 3/31', name: 'Lakeview Escape Fernhill Retreat' },
+                    { date: '3/31', name: 'Hello Seaview! 4 BRs House in Central Location!' },
+                    { date: '4/1', name: 'Urban Comfort 3BR with Garage and Close to City Centre' }
+                ];
+
+                onMounted(() => {
+                    lucide.createIcons();
+                });
+
+                // Watch activeTab to recreate icons because v-show toggles display
+                Vue.watch(activeTab, () => {
+                    nextTick(() => {
+                        lucide.createIcons();
+                    });
+                });
+                Vue.watch(currentDateIndex, () => {
+                    nextTick(() => {
+                        lucide.createIcons();
+                    });
+                });
+
+                return {
+                    activeTab, tripDates, currentDateIndex, itinerary, currentDayItinerary,
+                    shoppingList, expenses, totalExpenses,
+                    getDayOfWeek, getDayOfMonth, getCategoryIcon, getTransportIcon, getExpenseIcon, getWeatherIcon, getWeatherDesc,
+                    isModalOpen, modalType, formData, editingItem,
+                    openAddModal, openEditModal, editTransport, closeModal, saveItinerary, saveShopping, saveExpense, confirmDelete, deleteItem, saveTransport, moveItem,
+                    onDragStart, onDragOver, onDrop,
+                    handleImageUpload,
+                    calcNzd, calcTwd, calculateExchange, hotels
+                };
+            }
+        });
+
+        app.mount('#app');
+    </script>
+</body>
+</html>
